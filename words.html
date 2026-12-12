@@ -33,7 +33,6 @@ button[aria-pressed="true"]{border-color:var(--blue);color:var(--blue);font-weig
 .q{font-family:var(--f-en);font-size:clamp(1.35rem,5vw,1.8rem);line-height:1.5;margin:0;overflow-wrap:anywhere}
 .blank{display:inline-block;min-width:4.5em;border-bottom:3px solid var(--main);height:1em}
 mark{background:var(--mark);color:var(--on-mark);font-weight:700;padding:0 .15em}
-.hints{margin:0;padding:0;list-style:none;color:var(--blue)}
 .big{font-family:var(--f-display);font-size:1.45rem;min-height:68px;width:100%;background:var(--main);color:var(--on-main);border-color:transparent}
 .big.on{background:var(--green);color:var(--card)}
 .verdict{font-family:var(--f-display);font-size:1.4rem;margin:0}
@@ -59,12 +58,10 @@ form{display:flex;gap:8px} form input{flex:1;min-width:0}
 
   <section class="card" id="play">
     <p class="q" id="q"></p>
-    <ul class="hints" id="hints"></ul>
     <div id="result" aria-live="polite" hidden><p class="verdict" id="verdict"></p><p class="said" id="said"></p></div>
     <button class="big" id="go">▶ 시작하기</button>
     <div class="row">
       <button id="again">🔊 다시 듣기</button>
-      <button id="hint">💡 힌트</button>
       <button id="show">정답 보기</button>
       <button id="next">다음 ▶</button>
     </div>
@@ -110,7 +107,7 @@ const LESSONS = [
 const $ = id => document.getElementById(id);
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const synth = window.speechSynthesis;
-let L = LESSONS.length - 1, mode = "sent", order = [], i = 0, clean = true, hintLv = 0;
+let L = LESSONS.length - 1, mode = "sent", order = [], i = 0, clean = true;
 let first = {}, started = false, locked = false, rec = null, turn = 0, ac = null;
 
 const cur = () => LESSONS[L].words[order[i]];
@@ -217,11 +214,11 @@ function reveal(){
 }
 function score(){ $("score").textContent = "⭐ " + Object.values(first).filter(Boolean).length; }
 function render(){
-  locked = false; clean = true; hintLv = 0;
+  locked = false; clean = true;
   const w = cur();
   $("play").hidden = false; $("end").hidden = true;
   $("count").textContent = (i + 1) + " / " + order.length; $("bar").style.width = i / order.length * 100 + "%"; score();
-  $("hints").replaceChildren(); $("result").hidden = true; $("typed").value = ""; $("hint").disabled = false;
+  $("result").hidden = true; $("typed").value = "";
   if (mode === "def") $("q").textContent = w.d;
   else { const [a, , b] = parts(w.s), s = document.createElement("span"); s.className = "blank"; s.setAttribute("aria-label", "빈칸"); $("q").replaceChildren(a, s, b); }
   $("go").textContent = "▶ 시작하기";
@@ -248,14 +245,6 @@ function setMode(m){ mode = m; $("mSent").setAttribute("aria-pressed", m === "se
 
 $("go").onclick = () => { if (locked) return; if (!started || !SR) readQuestion(); else if (rec) rec.stop(); else listen(); };
 $("again").onclick = () => { if (!locked) readQuestion(); };
-$("hint").onclick = () => {
-  if (locked) return;
-  const w = cur(), h = ["우리말 뜻: " + w.k, "첫 글자: " + w.w[0] + " (글자 " + w.w.replace(/ /g, "").length + "개)"];
-  if (w.r) h.push(w.r);
-  clean = false;
-  const li = document.createElement("li"); li.textContent = "💡 " + h[hintLv++]; $("hints").append(li);
-  $("hint").disabled = hintLv >= h.length;
-};
 $("show").onclick = () => {
   if (locked) return;
   stopAll(); clean = false; reveal(); feedback(true, cur().w, cur().k + " · 따라 말해 봐요"); $("go").textContent = "🎤 단어 말하기"; say(cur().w);
