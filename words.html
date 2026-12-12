@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>듣고 단어 말하기</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&family=Andika:wght@400;700&display=swap">
+<style>
+/* Layout: 단어장 한 장 — 가려진 단어가 있는 문장, 큰 말하기 버튼, 결과 */
+:root{
+  --paper:#f4f7fb; --ink:#1f2a44; --muted:#5f6b85; --card:#ffffff; --line:#d5deec;
+  --main:#c2412d; --on-main:#ffffff; --blue:#2463b8; --green:#17804f; --red:#b8322a; --mark:#ffe873; --on-mark:#1f2a44;
+  --f-display:"Jua","Malgun Gothic",sans-serif; --f-body:"Gowun Dodum","Malgun Gothic",sans-serif; --f-en:"Andika",Verdana,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#141a28; --ink:#eef2fa; --muted:#a6b1c8; --card:#1e2739; --line:#36435c;
+  --main:#ff8a73; --on-main:#2a0d07; --blue:#8db8ff; --green:#57d49a; --red:#ff8f86; color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.55;padding-inline:16px;padding-block:18px 40px}
+.wrap{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{font-family:var(--f-display);font-weight:400;font-size:1.7rem;margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select,button,input{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:9px 14px;min-height:46px;max-width:100%}
+button{cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button[aria-pressed="true"]{border-color:var(--blue);color:var(--blue);font-weight:700}
+.bar{height:8px;border-radius:8px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--main)}
+.meta{display:flex;justify-content:space-between;color:var(--muted);font-size:.95rem}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.q{font-family:var(--f-en);font-size:clamp(1.35rem,5vw,1.8rem);line-height:1.5;margin:0;overflow-wrap:anywhere}
+.blank{display:inline-block;min-width:4.5em;border-bottom:3px solid var(--main);height:1em}
+mark{background:var(--mark);color:var(--on-mark);font-weight:700;padding:0 .15em}
+.hints{margin:0;padding:0;list-style:none;color:var(--blue)}
+.big{font-family:var(--f-display);font-size:1.45rem;min-height:68px;width:100%;background:var(--main);color:var(--on-main);border-color:transparent}
+.big.on{background:var(--green);color:var(--card)}
+.verdict{font-family:var(--f-display);font-size:1.4rem;margin:0}
+.ok{color:var(--green)} .ng{color:var(--red)}
+.said{margin:0;color:var(--muted);overflow-wrap:anywhere}
+form{display:flex;gap:8px} form input{flex:1;min-width:0}
+.note{font-size:.9rem;color:var(--muted);margin:0}
+.list{margin:0;padding:0;list-style:none}
+.list li{border-top:1px solid var(--line);padding:8px 0}
+.list b{font-family:var(--f-en)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>듣고 단어 말하기</h1>
+  <div class="row">
+    <select id="lesson" aria-label="단원 고르기"></select>
+    <button id="mSent" aria-pressed="true">문장 듣기</button>
+    <button id="mDef" aria-pressed="false">영어 뜻 듣기</button>
+  </div>
+  <div class="meta"><span id="count"></span><span id="score"></span></div>
+  <div class="bar"><i id="bar"></i></div>
+
+  <section class="card" id="play">
+    <p class="q" id="q"></p>
+    <ul class="hints" id="hints"></ul>
+    <div id="result" aria-live="polite" hidden><p class="verdict" id="verdict"></p><p class="said" id="said"></p></div>
+    <button class="big" id="go">▶ 시작하기</button>
+    <div class="row">
+      <button id="again">🔊 다시 듣기</button>
+      <button id="hint">💡 힌트</button>
+      <button id="show">정답 보기</button>
+      <button id="next">다음 ▶</button>
+    </div>
+    <form id="form"><input id="typed" aria-label="단어 직접 쓰기" placeholder="마이크가 안 되면 여기에 써요" autocomplete="off" autocapitalize="off" spellcheck="false"><button>확인</button></form>
+  </section>
+
+  <section class="card" id="end" hidden>
+    <p class="verdict" id="endMsg"></p>
+    <ul class="list" id="missed"></ul>
+    <div class="row"><button id="retry">틀린 단어만 다시</button><button id="restart">처음부터 다시</button></div>
+  </section>
+  <p class="note" id="note">문장에서 “삐—” 소리가 난 자리의 단어를 영어로 말해요. 크롬이나 사파리에서 열고 마이크를 허용해 주세요.</p>
+</div>
+
+<script>
+// ── 단어 데이터: 새 단원은 LESSONS 맨 뒤에 추가 ──
+// s: 예문([ ] 안이 정답 자리), d: 영어 뜻, k: 우리말 뜻, r: 비슷한말·반대말, a: 같이 정답으로 치는 말(발음이 같은 단어 등)
+const LESSONS = [
+  { title: "Lesson 7 (98~101쪽)", words: [
+    { w:"government", k:"정부", s:"Our [government] is trying to make laws that protect the environment.", d:"an organization that makes laws and keeps order" },
+    { w:"independent", k:"독립적인", s:"She is an [independent] worker who needs little guidance or help.", d:"able to take care of oneself; acting or thinking freely instead of being guided or controlled by other people", r:"반대말: dependent" },
+    { w:"vote", k:"투표하다", s:"We will [vote] for a new class president next week.", d:"to make a choice for a leader or a law" },
+    { w:"power", k:"힘, 능력", s:"Jill has the [power] to choose the clothes she wants to wear each day.", d:"an ability to do something", r:"비슷한말: ability, capability / 반대말: inability" },
+    { w:"right", k:"권리", s:"We all have the [right] to practice any religion we want.", d:"something that a person is or should be allowed to have, get, or do", r:"비슷한말: liberty, freedom", a:["write","rite"] },
+    { w:"discuss", k:"의논하다", s:"My family held a meeting to [discuss] where we will go for vacation.", d:"to talk about an issue or topic", a:["discus"] },
+    { w:"only", k:"오직, 겨우", s:"[Only] three people will win an award.", d:"not more than", r:"비슷한말: just" },
+    { w:"plan", k:"계획", s:"We made a [plan], and it worked!", d:"an idea about how to do or accomplish something" },
+    { w:"group", k:"무리, 모둠", s:"We sorted the objects into [groups] of big things and small things.", d:"a number of people or things that are together", r:"비슷한말: batch, bunch", a:["groups"] },
+    { w:"idea", k:"생각", s:"I have a great [idea] for my science project.", d:"a thought, suggestion, opinion, or belief about something" },
+    { w:"unsure", k:"확신이 없는", s:"I am [unsure] where I left my keys.", d:"not certain; having doubts", r:"비슷한말: uncertain / 반대말: certain, sure", a:["un sure"] },
+    { w:"bar graph", k:"막대그래프", s:"We made a [bar graph] to show the number of votes for each item.", d:"a chart that uses columns of different heights to show different amounts", a:["bargraph"] },
+    { w:"constitution", k:"헌법", s:"The [constitution] states the basic laws that citizens must follow.", d:"the basic laws and principles of a country, state, etc." },
+    { w:"ballot", k:"투표용지", s:"Choose the candidate you want to vote for and put a check by his or her name on the [ballot].", d:"a piece of paper that you use to vote" },
+  ]},
+];
+
+const $ = id => document.getElementById(id);
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const synth = window.speechSynthesis;
+let L = LESSONS.length - 1, mode = "sent", order = [], i = 0, clean = true, hintLv = 0;
+let first = {}, started = false, locked = false, rec = null, turn = 0, ac = null;
+
+const cur = () => LESSONS[L].words[order[i]];
+const parts = s => s.match(/^(.*?)\[(.+?)\](.*)$/).slice(1);
+const norm = s => s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+function isRight(said, w){
+  const t = " " + norm(said) + " ";
+  return [w.w, ...(w.a || [])].some(x => t.includes(" " + norm(x) + " "));
+}
+function shuffle(a){ for (let k = a.length - 1; k > 0; k--){ const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; }
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/* ── 소리 ── */
+function say(text){
+  return new Promise(res => {
+    if (!synth || !/[a-z]/i.test(text)) return res();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US"; u.rate = .85;
+    const v = synth.getVoices().find(v => /^en[-_]US/i.test(v.lang)); if (v) u.voice = v;
+    // 끝났다는 신호가 안 오는 기기에서도 멈추지 않게 시간 제한을 둔다
+    const t = setTimeout(res, 3000 + text.length * 130);
+    u.onend = u.onerror = () => { clearTimeout(t); res(); };
+    synth.speak(u);
+  });
+}
+async function beep(){
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === "suspended") ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = 660; g.gain.value = .12; o.connect(g).connect(ac.destination);
+    o.start(); o.stop(ac.currentTime + .45);
+  } catch (e) {}
+  await wait(600);
+}
+function stopAll(){
+  turn++;
+  if (synth) synth.cancel();
+  if (rec){ const r = rec; rec = null; r.onend = r.onresult = r.onerror = null; try { r.abort(); } catch (e) {} }
+  $("go").classList.remove("on");
+}
+async function readQuestion(){
+  stopAll(); started = true;
+  const my = turn, w = cur();
+  $("go").textContent = "🔊 잘 들어 보세요";
+  if (mode === "def") await say(w.d);
+  else {
+    const [a, , b] = parts(w.s);
+    await say(a); if (my !== turn) return;
+    await beep(); if (my !== turn) return;
+    await say(b);
+  }
+  if (my === turn) listen();
+}
+function listen(){
+  stopAll();
+  if (!SR){ $("go").textContent = "🔊 문제 다시 듣기"; $("note").textContent = "이 브라우저는 음성 인식이 안 돼요. 아래 칸에 단어를 써 주세요."; return; }
+  let heard = [], err = "";
+  const r = rec = new SR();
+  r.lang = "en-US"; r.maxAlternatives = 5; r.interimResults = false;
+  r.onresult = e => { heard = Array.from(e.results[0]).map(x => x.transcript); };
+  r.onerror = e => { err = e.error; };
+  r.onend = () => {
+    rec = null; $("go").classList.remove("on"); $("go").textContent = "🎤 단어 말하기";
+    if (heard.length) return check(heard);
+    if (err === "not-allowed" || err === "service-not-allowed") $("note").textContent = "마이크가 막혀 있어요. 브라우저에서 마이크를 허용하거나 아래 칸에 써 주세요.";
+    else feedback(false, "소리를 못 들었어요", "버튼을 누르고 다시 말해 주세요.");
+  };
+  try { r.start(); $("go").classList.add("on"); $("go").textContent = "🎤 듣고 있어요. 단어를 말해요!"; }
+  catch (e) { rec = null; $("go").textContent = "🎤 단어 말하기"; }
+}
+
+/* ── 채점 ── */
+function feedback(ok, title, text){
+  $("result").hidden = false;
+  $("verdict").textContent = title; $("verdict").className = "verdict " + (ok ? "ok" : "ng");
+  $("said").textContent = text || "";
+}
+async function check(list){
+  if (locked) return;
+  stopAll();
+  const w = cur(), hit = list.find(t => isRight(t, w));
+  if (hit === undefined){
+    clean = false;
+    feedback(false, "아쉬워요, 다시 해 봐요!", "들은 말: " + list[0]);
+    $("go").textContent = "🎤 단어 말하기";
+    return;
+  }
+  locked = true;
+  first[order[i]] = clean;
+  feedback(true, clean ? "딩동댕! ⭐" : "맞았어요!", w.w + " · " + w.k);
+  reveal(); score();
+  const my = turn;
+  $("go").textContent = "잘했어요!";
+  await say(w.w); if (my !== turn) return;
+  await say(w.s.replace(/[\[\]]/g, "")); if (my !== turn) return;
+  await wait(500); if (my === turn) next();
+}
+
+/* ── 화면 ── */
+function reveal(){
+  const [a, x, b] = parts(cur().s), m = document.createElement("mark"); m.textContent = x;
+  $("q").replaceChildren(a, m, b);
+}
+function score(){ $("score").textContent = "⭐ " + Object.values(first).filter(Boolean).length; }
+function render(){
+  locked = false; clean = true; hintLv = 0;
+  const w = cur();
+  $("play").hidden = false; $("end").hidden = true;
+  $("count").textContent = (i + 1) + " / " + order.length; $("bar").style.width = i / order.length * 100 + "%"; score();
+  $("hints").replaceChildren(); $("result").hidden = true; $("typed").value = ""; $("hint").disabled = false;
+  if (mode === "def") $("q").textContent = w.d;
+  else { const [a, , b] = parts(w.s), s = document.createElement("span"); s.className = "blank"; s.setAttribute("aria-label", "빈칸"); $("q").replaceChildren(a, s, b); }
+  $("go").textContent = "▶ 시작하기";
+}
+function next(){
+  stopAll();
+  if (!(order[i] in first)) first[order[i]] = false;
+  i++;
+  if (i >= order.length) return finish();
+  render(); if (started) readQuestion();
+}
+function finish(){
+  const bad = order.filter(k => !first[k]);
+  $("play").hidden = true; $("end").hidden = false; $("bar").style.width = "100%"; score();
+  $("endMsg").textContent = `${order.length}개 중 ${order.length - bad.length}개를 한 번에 맞혔어요!`;
+  $("missed").replaceChildren(...bad.map(k => { const w = LESSONS[L].words[k], li = document.createElement("li"), b = document.createElement("b"); b.textContent = w.w; li.append(b, " · " + w.k); return li; }));
+  $("retry").hidden = !bad.length; $("retry").onclick = () => begin(bad, true);
+}
+function begin(list, go){
+  stopAll(); order = shuffle(list ? [...list] : LESSONS[L].words.map((_, k) => k));
+  i = 0; first = {}; started = !!go; render(); if (go) readQuestion();
+}
+function setMode(m){ mode = m; $("mSent").setAttribute("aria-pressed", m === "sent"); $("mDef").setAttribute("aria-pressed", m === "def"); begin(); }
+
+$("go").onclick = () => { if (locked) return; if (!started || !SR) readQuestion(); else if (rec) rec.stop(); else listen(); };
+$("again").onclick = () => { if (!locked) readQuestion(); };
+$("hint").onclick = () => {
+  if (locked) return;
+  const w = cur(), h = ["우리말 뜻: " + w.k, "첫 글자: " + w.w[0] + " (글자 " + w.w.replace(/ /g, "").length + "개)"];
+  if (w.r) h.push(w.r);
+  clean = false;
+  const li = document.createElement("li"); li.textContent = "💡 " + h[hintLv++]; $("hints").append(li);
+  $("hint").disabled = hintLv >= h.length;
+};
+$("show").onclick = () => {
+  if (locked) return;
+  stopAll(); clean = false; reveal(); feedback(true, cur().w, cur().k + " · 따라 말해 봐요"); $("go").textContent = "🎤 단어 말하기"; say(cur().w);
+};
+$("next").onclick = next;
+$("form").onsubmit = e => { e.preventDefault(); const t = $("typed").value.trim(); if (t) { $("typed").value = ""; check([t]); } };
+$("mSent").onclick = () => setMode("sent");
+$("mDef").onclick = () => setMode("def");
+$("restart").onclick = () => begin(null, true);
+LESSONS.forEach((l, k) => $("lesson").add(new Option(l.title, k)));
+$("lesson").value = L; $("lesson").onchange = e => { L = +e.target.value; begin(); };
+begin();
+</script>
+</body>
+</html>
