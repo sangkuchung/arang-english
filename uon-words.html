@@ -81,6 +81,7 @@ form{display:flex;gap:8px} form input{flex:1;min-width:0}
   <section class="card" id="end" hidden>
     <p class="verdict" id="endMsg"></p>
     <ul class="list" id="missed"></ul>
+    <p class="note" id="sent" aria-live="polite"></p>
     <div class="row"><button id="retry">틀린 단어만 다시</button><button id="restart">처음부터 다시</button></div>
   </section>
   <p class="note" id="note">문제를 듣고 “삐—” 자리에 들어갈 단어를 영어로 말해요. 한 문제에 기회는 두 번이에요. 크롬이나 사파리에서 열고 마이크를 허용해 주세요.</p>
@@ -301,6 +302,16 @@ function finish(){
   $("endMsg").textContent = `${order.length}개 중 ${good}개 · ${Math.round(good / order.length * 100)}점`;
   $("missed").replaceChildren(...bad.map(k => { const w = LESSONS[L].words[k], li = document.createElement("li"), b = document.createElement("b"); b.textContent = w.w; li.append(b, " · " + w.k); return li; }));
   $("retry").hidden = !bad.length; $("retry").onclick = () => begin(bad, true);
+  sendResult(good, bad.map(k => LESSONS[L].words[k].w));
+}
+// 결과를 중계 서버에 올리면 예약 작업이 아빠 카톡으로 전달한다
+async function sendResult(good, wrong){
+  const part = order.length < LESSONS[L].words.length ? " (틀린 단어 다시)" : "";
+  const msg = `[우온이 단어] ${LESSONS[L].title.split(" (")[0]}${part} ${good}/${order.length}\n` + (wrong.length ? "틀린 단어: " + wrong.join(", ") : "🏆 다 맞힘!");
+  $("sent").textContent = "아빠에게 결과 보내는 중…";
+  let ok = false;
+  try { ok = (await fetch("https://ntfy.sh/kidsmath-5475281002566e816a07", { method: "POST", body: msg, keepalive: true })).ok; } catch (e) {}
+  $("sent").textContent = ok ? "✅ 결과를 보냈어요. 아빠 카톡에는 조금 늦게 도착해요." : "결과를 못 보냈어요. 이 화면을 아빠에게 보여 주세요.";
 }
 function begin(list, go){
   stopAll(); order = shuffle(list ? [...list] : LESSONS[L].words.map((_, k) => k));
