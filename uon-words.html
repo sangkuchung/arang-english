@@ -88,7 +88,7 @@ form{display:flex;gap:8px} form input{flex:1;min-width:0}
 
 <script>
 // ── 단어 데이터: 새 단원은 LESSONS 맨 뒤에 추가 ──
-// s: 예문([ ] 안이 정답 자리), d: 영어 뜻, k: 우리말 뜻, syn: 비슷한말, ant: 반대말, a: 같이 정답으로 치는 말
+// s: 예문([ ] 안이 정답 자리), d: 영어 뜻([ ] 안은 답이 드러나는 말이라 삐 처리), k: 우리말 뜻, syn: 비슷한말, ant: 반대말, a: 같이 정답으로 치는 말
 const LESSONS = [
   { title: "Lesson 7 (96~101쪽)", words: [
     { w:"announce", k:"발표하다, 알리다", s:"The teacher [announced] that there will be a pop quiz today.", d:"to say something loudly or publicly", syn:["declare", "proclaim"], ant:["conceal", "withhold"], a:["announced"] },
@@ -112,6 +112,28 @@ const LESSONS = [
     { w:"constitution", k:"헌법", s:"The [constitution] states the basic laws that citizens must follow.", d:"the basic laws and principles of a country, state, etc." },
     { w:"ballot", k:"투표용지", s:"Choose the candidate you want to vote for and put a check by his or her name on the [ballot].", d:"a piece of paper that you use to vote" },
   ]},
+  { title: "Lesson 8 (140~145쪽)", words: [
+    { w:"caretaker", k:"돌보는 사람, 관리인", s:"The [caretakers] at the zoo make sure the animals get food, water, and exercise.", d:"a person who takes care of a person, place, or thing", syn:["caregiver", "guardian", "keeper"], a:["caretakers","care taker","care takers"] },
+    { w:"population", k:"개체 수, 인구", s:"The [population] of mosquitoes at the swamp is very large.", d:"the total number of plants, animals, or people living in a certain place" },
+    { w:"recognize", k:"알아보다, 인정하다", s:"Most people today [recognize] the need for recycling.", d:"to know and understand the existence or importance of something", syn:["acknowledge", "be aware of", "realize"], a:["recognise"] },
+    { w:"relative", k:"친척", s:"My cousins, aunts, uncles, and other [relatives] all came to our Christmas party.", d:"a member of your family connected by blood or marriage", syn:["kin"], a:["relatives"] },
+    { w:"resource", k:"자원", s:"Fresh water is a precious [resource] because people and animals need it to survive.", d:"something valuable that is found in nature and is used by animals or humans, such as food, minerals, trees, water, etc.", a:["resources"] },
+    { w:"success", k:"성공", s:"The book that she wrote sold thousands of copies and was a huge [success].", d:"a thing that succeeds or works well", syn:["hit", "triumph"], ant:["failure"] },
+    { w:"survive", k:"살아남다", s:"Humans need food, water, and air to [survive].", d:"to stay alive or continue to exist", syn:["live", "endure"], ant:["die", "perish"] },
+    { w:"threaten", k:"위협하다", s:"Pollution and illegal hunting [threaten] the survival of many animals.", d:"to present a danger to", syn:["endanger"] },
+    { w:"struggle", k:"힘겹게 나아가다, 애쓰다", s:"They [struggled] to walk through the deep snow.", d:"to continue on with great difficulty or effort", a:["struggled"] },
+    { w:"harmful", k:"해로운", s:"Smoking is [harmful] because it can damage and hurt your health.", d:"causing or capable of causing damage or harm", syn:["damaging"], ant:["harmless"], a:["harm full"] },
+    { w:"habitat", k:"서식지", s:"The natural [habitat] of a cactus is a desert.", d:"the natural environment of an animal or plant" },
+    { w:"endangered", k:"멸종 위기에 처한", s:"Panda bears are an [endangered] species because not many of them are left.", d:"at risk of becoming extinct" },
+    { w:"mess", k:"엉망진창", s:"My room is a [mess] because I haven't cleaned it for weeks.", d:"an untidy or dirty state; someone or something that looks very dirty or untidy" },
+    { w:"collect", k:"모으다", s:"We [collect] empty bottles and cans and then recycle them.", d:"to gather things together", syn:["gather"] },
+    { w:"spill", k:"엎지름, 쏟은 것", s:"I used paper towels to clean up the [spill].", d:"an accident involving liquid that has been [spilled]; an amount of liquid that has been [spilled]" },
+    { w:"rescue", k:"구조하다", s:"Firefighters [rescued] the child who had fallen into the well.", d:"to free or save someone or something from danger", a:["rescued"] },
+    { w:"spread", k:"번지다, 퍼지다", s:"The small fire [spread] and burned down a large area of the forest.", d:"to grow to cover a larger area", syn:["expand"] },
+    { w:"generation", k:"세대", s:"People from my grandmother's [generation] did not have the Internet when they were kids.", d:"an entire group of people born around the same time" },
+    { w:"gulf", k:"만 (육지로 둘러싸인 바다)", s:"The water in the [gulf] is calmer than the open sea.", d:"a large area of a sea or ocean that is partly enclosed by land", syn:["bay", "cove"], a:["golf"] },
+    { w:"spotless", k:"티 하나 없이 깨끗한", s:"I cleaned the floor until it was [spotless].", d:"completely clean", syn:["clean"], ant:["dirty", "filthy", "unclean"], a:["spot less"] },
+  ]},
 ];
 
 const $ = id => document.getElementById(id);
@@ -124,7 +146,7 @@ let started = false, locked = false, rec = null, turn = 0, ac = null;
 const cur = () => LESSONS[L].words[order[i]];
 const on = id => $(id).checked;
 const label = (name, list) => name + (list.length > 1 ? "s: " : ": ") + list.join(", ") + ".";
-const parts = s => s.match(/^(.*?)\[(.+?)\](.*)$/).slice(1);
+const parts = s => s.split(/\[(.+?)\]/);  // 홀수 번째 조각이 삐 자리
 const norm = s => s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 function isRight(said, w){
   const t = " " + norm(said) + " ";
@@ -156,6 +178,12 @@ async function beep(){
   } catch (e) {}
   await wait(600);
 }
+async function sayBeep(text, my){
+  for (const [k, t] of parts(text).entries()){
+    if (my !== turn) return;
+    await (k % 2 ? beep() : say(t));
+  }
+}
 function stopAll(){
   turn++;
   if (synth) synth.cancel();
@@ -167,15 +195,12 @@ async function readQuestion(){
   const my = turn, w = cur();
   $("go").textContent = "🔊 잘 들어 보세요";
   if (on("oS")){
-    const [a, , b] = parts(w.s);
-    await say(a); if (my !== turn) return;
-    await beep(); if (my !== turn) return;
-    await say(b); if (my !== turn) return;
+    await sayBeep(w.s, my); if (my !== turn) return;
   }
   for (const line of [on("oD") && "Meaning: " + w.d, on("oR") && w.syn && label("Synonym", w.syn), on("oR") && w.ant && label("Antonym", w.ant)]){
     if (!line) continue;
     await wait(350); if (my !== turn) return;
-    await say(line); if (my !== turn) return;
+    await sayBeep(line, my); if (my !== turn) return;
   }
   listen();
 }
@@ -233,17 +258,23 @@ function part(name, ...nodes){
   const p = document.createElement("p"), s = document.createElement("small");
   p.className = "part"; s.textContent = name; p.append(s, ...nodes); return p;
 }
+function blanks(text, answer){
+  return parts(text).map((t, k) => {
+    if (k % 2 === 0) return t;
+    const m = document.createElement(answer ? "mark" : "span");
+    if (answer) m.textContent = t; else { m.className = "blank"; m.setAttribute("aria-label", "빈칸"); }
+    return m;
+  });
+}
 function draw(answer){
   const w = cur(), out = [];
   if (!answer && !on("oT")) out.push(part("", "귀로만 듣고 맞혀 봐요"));
   else {
     const all = answer;
     if (all || on("oS")){
-      const [a, x, b] = parts(w.s), m = document.createElement(answer ? "mark" : "span");
-      if (answer) m.textContent = x; else { m.className = "blank"; m.setAttribute("aria-label", "빈칸"); }
-      out.push(part("예문", a, m, b));
+      out.push(part("예문", ...blanks(w.s, answer)));
     }
-    if (all || on("oD")) out.push(part("영어 뜻", w.d));
+    if (all || on("oD")) out.push(part("영어 뜻", ...blanks(w.d, answer)));
     if ((all || on("oR")) && w.syn) out.push(part("비슷한말 Synonym", w.syn.join(", ")));
     if ((all || on("oR")) && w.ant) out.push(part("반대말 Antonym", w.ant.join(", ")));
   }
