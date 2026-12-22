@@ -70,7 +70,7 @@ input[type=text]{width:100%}
 
 <script>
 // 구글 앱스 스크립트 웹 앱 주소 (단어출제기/Code.gs를 배포한 /exec 주소)
-const API = "";
+const API = "https://script.google.com/macros/s/AKfycbw5HF66RchGSWk1_8Oiv0ba0Z3HocrZWHjAdzxITL2DBdFDWdniosKxb1IJkhY1oX_5YQ/exec";
 const PLAY = "https://sangkuchung.github.io/arang-english/uon-words.html";
 const INBOX = "https://ntfy.sh/kidsmath-5475281002566e816a07";
 const $ = id => document.getElementById(id);
@@ -129,8 +129,15 @@ $("make").onclick = async () => {
   $("msg").replaceChildren(Object.assign(document.createElement("span"), { className: "spin", textContent: "⏳" }), " AI가 사진을 읽고 있어요… 30초쯤 걸려요");
   $("msg").className = "msg";
   try {
-    const r = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ images: photos.map(p => p.split(",")[1]) }) });
-    const j = await r.json();
+    const body = JSON.stringify({ images: photos.map(p => p.split(",")[1]) });
+    let j;
+    for (let n = 0; n < 3; n++){
+      j = await (await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body })).json();
+      // AI 서버가 잠깐 바쁠 때(503·429·500)는 조금 기다렸다 다시 해 본다
+      if (j.ok || !/\((503|429|500)\)/.test(j.error || "")) break;
+      $("msg").lastChild.textContent = " AI가 바빠서 다시 해 보는 중이에요… (" + (n + 2) + "번째)";
+      await new Promise(r => setTimeout(r, 6000));
+    }
     if (!j.ok) throw new Error(j.error || "문제를 못 만들었어요");
     const title = ($("title").value.trim() || j.title || "단어 시험").slice(0, 40);
     const w = j.words.map(x => { const o = { w: x.w, k: x.k, s: x.s, d: x.d }; for (const y of ["syn", "ant", "a"]) if (x[y] && x[y].length) o[y] = x[y]; return o; });
