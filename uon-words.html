@@ -54,7 +54,7 @@ form{display:flex;gap:8px} form input{flex:1;min-width:0}
 </head>
 <body>
 <div class="wrap">
-  <h1>우온이 단어 테스트</h1>
+  <h1 id="h1">우온이 단어 테스트</h1>
   <div class="row"><select id="lesson" aria-label="단원 고르기"></select></div>
   <div class="opts" role="group" aria-label="읽어 줄 것 고르기">
     <label><input type="checkbox" id="oS" checked>예문</label>
@@ -307,7 +307,7 @@ function finish(){
 // 결과를 중계 서버에 올리면 예약 작업이 아빠 카톡으로 전달한다
 async function sendResult(good, wrong){
   const part = order.length < LESSONS[L].words.length ? " (틀린 단어 다시)" : "";
-  const msg = `[우온이 단어] ${LESSONS[L].title.split(" (")[0]}${part} ${good}/${order.length}\n` + (wrong.length ? "틀린 단어: " + wrong.join(", ") : "🏆 다 맞힘!");
+  const msg = `[${KID} 단어] ${LESSONS[L].title.split(" (")[0].slice(0, 40)}${part} ${good}/${order.length}\n` + (wrong.length ? "틀린 단어: " + wrong.join(", ") : "🏆 다 맞힘!");
   $("sent").textContent = "아빠에게 결과 보내는 중…";
   let ok = false;
   try { ok = (await fetch("https://ntfy.sh/kidsmath-5475281002566e816a07", { method: "POST", body: msg, keepalive: true })).ok; } catch (e) {}
@@ -328,9 +328,34 @@ $("form").onsubmit = e => { e.preventDefault(); const t = $("typed").value.trim(
 ["oS", "oD", "oR"].forEach(id => $(id).onchange = () => { if (!on("oS") && !on("oD")) $(id === "oS" ? "oD" : "oS").checked = true; if (!locked) draw(false); });
 $("oT").onchange = () => { if (!locked) draw(false); };
 $("restart").onclick = () => begin(null, true);
-LESSONS.forEach((l, k) => $("lesson").add(new Option(l.title, k)));
-$("lesson").value = L; $("lesson").onchange = e => { L = +e.target.value; begin(); };
-begin();
+let KID = "우온이";
+// 출제기(아티팩트)가 만든 링크: #q= 뒤에 압축한 단어 목록 {t:제목, n:이름, w:[단어…]}
+async function fromLink(){
+  const m = location.hash.match(/[#&]q=([\w-]+)/);
+  if (!m) return;
+  try {
+    const b = atob(m[1].replace(/-/g, "+").replace(/_/g, "/"));
+    const bytes = Uint8Array.from(b, ch => ch.charCodeAt(0));
+    const set = JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text());
+    const str = x => typeof x === "string" ? x.slice(0, 400) : "";
+    const arr = x => Array.isArray(x) ? x.filter(y => typeof y === "string").map(y => y.slice(0, 60)).slice(0, 8) : undefined;
+    const words = (set.w || []).map(w => ({ w: str(w.w).trim(), k: str(w.k), s: str(w.s), d: str(w.d), syn: arr(w.syn), ant: arr(w.ant), a: arr(w.a) }))
+      .filter(w => w.w && /\[.+?\]/.test(w.s)).slice(0, 60);
+    if (!words.length) throw 0;
+    words.forEach(w => { ["syn", "ant", "a"].forEach(x => { if (!w[x] || !w[x].length) delete w[x]; }); });
+    KID = ["이원이", "우온이"].includes(set.n) ? set.n : "우온이";
+    LESSONS.length = 0; LESSONS.push({ title: str(set.t).slice(0, 40) || "단어 시험", words });
+    $("lesson").hidden = true;
+  } catch (e) { $("note").textContent = "링크가 잘려서 새 시험을 못 열었어요. 아빠에게 링크를 다시 받아 주세요."; }
+}
+addEventListener("hashchange", () => location.reload());
+fromLink().finally(() => {
+  $("h1").textContent = document.title = KID + " 단어 테스트";
+  L = LESSONS.length - 1;
+  LESSONS.forEach((l, k) => $("lesson").add(new Option(l.title, k)));
+  $("lesson").value = L; $("lesson").onchange = e => { L = +e.target.value; begin(); };
+  begin();
+});
 </script>
 </body>
 </html>
