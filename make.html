@@ -126,7 +126,7 @@ $("make").onclick = async () => {
   if (!photos.length) return say("msg", "단어 페이지 사진을 찍어 주세요.", true);
   if (!API) return say("msg", "아직 준비 중이에요. 아빠에게 말해 주세요.", true);
   $("make").disabled = true;
-  $("msg").replaceChildren(Object.assign(document.createElement("span"), { className: "spin", textContent: "⏳" }), " AI가 사진을 읽고 있어요… 30초쯤 걸려요");
+  $("msg").replaceChildren(Object.assign(document.createElement("span"), { className: "spin", textContent: "⏳" }), " AI가 사진을 읽고 있어요… 10초쯤 걸려요");
   $("msg").className = "msg";
   try {
     const body = JSON.stringify({ images: photos.map(p => p.split(",")[1]) });
